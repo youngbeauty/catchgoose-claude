@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, useEffect } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Text } from '@react-three/drei'
 import * as THREE from 'three'
@@ -18,16 +18,44 @@ const SHAPES = {
   cylinder: { geometry: <cylinderGeometry args={[0.3, 0.3, 0.4, 16]} />, textY: 0.21 },
 } as const
 
+const FLOAT_DURATION = 0.3
+const FLOAT_HEIGHT = 0.3
+
 export default function GameItem({ id, typeId, position, isClickable }: GameItemProps) {
+  const groupRef = useRef<THREE.Group>(null!)
   const meshRef = useRef<THREE.Mesh>(null!)
   const [flash, setFlash] = useState(false)
+  const [floating, setFloating] = useState(false)
+  const floatProgress = useRef(1)
+  const wasClickable = useRef(isClickable)
   const tapItem = useGameStore(s => s.tapItem)
   const itemType = getItemType(typeId)
   const shape = SHAPES[itemType.shape]
 
-  useFrame(() => {
-    if (!meshRef.current) return
-    if (flash) {
+  useEffect(() => {
+    if (isClickable && !wasClickable.current) {
+      setFloating(true)
+      floatProgress.current = 0
+    }
+    wasClickable.current = isClickable
+  }, [isClickable])
+
+  useFrame((_, delta) => {
+    if (!groupRef.current) return
+
+    if (floating) {
+      floatProgress.current = Math.min(1, floatProgress.current + delta / FLOAT_DURATION)
+      const t = floatProgress.current
+      const eased = 1 - Math.pow(1 - t, 3)
+      groupRef.current.position.y = position[1] + FLOAT_HEIGHT * eased
+      if (t >= 1) {
+        setFloating(false)
+      }
+    } else {
+      groupRef.current.position.y = position[1] + (isClickable && wasClickable.current ? FLOAT_HEIGHT : 0)
+    }
+
+    if (flash && meshRef.current) {
       const mat = meshRef.current.material as THREE.MeshStandardMaterial
       mat.emissiveIntensity = Math.max(0, mat.emissiveIntensity - 0.05)
     }
@@ -35,7 +63,7 @@ export default function GameItem({ id, typeId, position, isClickable }: GameItem
 
   const handleClick = (e: any) => {
     e.stopPropagation()
-    if (!isClickable) return
+    if (!isClickable || floating) return
     setFlash(true)
     const mat = meshRef.current.material as THREE.MeshStandardMaterial
     mat.emissiveIntensity = 1.0
@@ -45,11 +73,11 @@ export default function GameItem({ id, typeId, position, isClickable }: GameItem
   }
 
   return (
-    <group position={position}>
+    <group ref={groupRef} position={[position[0], position[1], position[2]]}>
       <mesh
         ref={meshRef}
         onClick={handleClick}
-        raycast={isClickable ? undefined : () => {}}
+        raycast={isClickable && !floating ? undefined : () => {}}
       >
         {shape.geometry}
         <meshStandardMaterial
