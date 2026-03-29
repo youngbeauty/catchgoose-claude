@@ -7,7 +7,7 @@ export default function SlotBar() {
   return (
     <div style={{
       position: 'absolute',
-      bottom: 'env(safe-area-inset-bottom, 16px)',
+      bottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)',
       left: '50%',
       transform: 'translateX(-50%)',
       display: 'flex',
@@ -19,7 +19,7 @@ export default function SlotBar() {
     }}>
       {slots.map((slot, i) => (
         <div
-          key={i}
+          key={slot ? slot.id : `empty-${i}`}
           style={{
             width: 44,
             height: 44,

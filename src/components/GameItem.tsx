@@ -12,10 +12,10 @@ interface GameItemProps {
   isClickable: boolean
 }
 
-const SHAPES = {
-  sphere: { geometry: <sphereGeometry args={[0.35, 16, 16]} />, textY: 0.36 },
-  box: { geometry: <boxGeometry args={[0.6, 0.4, 0.6]} />, textY: 0.21 },
-  cylinder: { geometry: <cylinderGeometry args={[0.3, 0.3, 0.4, 16]} />, textY: 0.21 },
+const SHAPE_CONFIG = {
+  sphere: { args: [0.35, 16, 16] as [number, number, number], textY: 0.36 },
+  box: { args: [0.6, 0.4, 0.6] as [number, number, number], textY: 0.21 },
+  cylinder: { args: [0.3, 0.3, 0.4, 16] as [number, number, number, number], textY: 0.21 },
 } as const
 
 const FLOAT_DURATION = 0.3
@@ -30,7 +30,7 @@ export default function GameItem({ id, typeId, position, isClickable }: GameItem
   const wasClickable = useRef(isClickable)
   const tapItem = useGameStore(s => s.tapItem)
   const itemType = getItemType(typeId)
-  const shape = SHAPES[itemType.shape]
+  const shapeConfig = SHAPE_CONFIG[itemType.shape]
 
   useEffect(() => {
     if (isClickable && !wasClickable.current) {
@@ -79,7 +79,9 @@ export default function GameItem({ id, typeId, position, isClickable }: GameItem
         onClick={handleClick}
         raycast={isClickable && !floating ? undefined : () => {}}
       >
-        {shape.geometry}
+        {itemType.shape === 'sphere' && <sphereGeometry args={SHAPE_CONFIG.sphere.args} />}
+        {itemType.shape === 'box' && <boxGeometry args={SHAPE_CONFIG.box.args} />}
+        {itemType.shape === 'cylinder' && <cylinderGeometry args={SHAPE_CONFIG.cylinder.args} />}
         <meshStandardMaterial
           color={itemType.color}
           emissive={itemType.color}
@@ -89,7 +91,7 @@ export default function GameItem({ id, typeId, position, isClickable }: GameItem
         />
       </mesh>
       <Text
-        position={[0, shape.textY, 0]}
+        position={[0, shapeConfig.textY, 0]}
         rotation={[-Math.PI / 2, 0, 0]}
         fontSize={0.3}
         anchorX="center"

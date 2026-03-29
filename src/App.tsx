@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react'
 import { useGameStore } from './stores/gameStore'
 import Scene from './components/Scene'
 import GameItem from './components/GameItem'
@@ -6,12 +5,6 @@ import SlotBar from './components/SlotBar'
 import HUD from './components/HUD'
 import GameOverlay from './components/GameOverlay'
 import LevelSelect from './components/LevelSelect'
-import {
-  isDeviceMotionSupported,
-  requestShakePermission,
-  startShakeDetector,
-  stopShakeDetector,
-} from './logic/shakeDetector'
 
 function MenuScreen() {
   const goToLevelSelect = useGameStore(s => s.goToLevelSelect)
@@ -73,20 +66,6 @@ function MenuScreen() {
 function GameScreen() {
   const items = useGameStore(s => s.items)
   const clickableIds = useGameStore(s => s.clickableIds)
-  const shuffleClickable = useGameStore(s => s.shuffleClickable)
-  const shakePermissionAsked = useRef(false)
-
-  useEffect(() => {
-    if (isDeviceMotionSupported() && !shakePermissionAsked.current) {
-      shakePermissionAsked.current = true
-      requestShakePermission().then(granted => {
-        if (granted) {
-          startShakeDetector(shuffleClickable)
-        }
-      })
-    }
-    return () => stopShakeDetector()
-  }, [shuffleClickable])
 
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative' }}>

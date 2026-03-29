@@ -1,14 +1,34 @@
 import { useGameStore } from '../stores/gameStore'
+import {
+  isDeviceMotionSupported,
+  requestShakePermission,
+  startShakeDetector,
+} from '../logic/shakeDetector'
 
 export default function HUD() {
   const currentLevel = useGameStore(s => s.currentLevel)
   const shakesLeft = useGameStore(s => s.shakesLeft)
   const shuffleClickable = useGameStore(s => s.shuffleClickable)
+  const shakeDetectorActive = useGameStore(s => s.shakeDetectorActive)
+  const setShakeDetectorActive = useGameStore(s => s.setShakeDetectorActive)
+
+  const handleShuffle = () => {
+    shuffleClickable()
+    // On first tap, request DeviceMotion permission (requires user gesture on iOS)
+    if (!shakeDetectorActive && isDeviceMotionSupported()) {
+      requestShakePermission().then(granted => {
+        if (granted) {
+          startShakeDetector(() => useGameStore.getState().shuffleClickable())
+          setShakeDetectorActive(true)
+        }
+      })
+    }
+  }
 
   return (
     <div style={{
       position: 'absolute',
-      top: 'env(safe-area-inset-top, 16px)',
+      top: 'calc(env(safe-area-inset-top, 0px) + 16px)',
       left: 0,
       right: 0,
       display: 'flex',
@@ -21,7 +41,7 @@ export default function HUD() {
         第 {currentLevel} 关
       </div>
       <button
-        onClick={shuffleClickable}
+        onClick={handleShuffle}
         disabled={shakesLeft <= 0}
         style={{
           pointerEvents: 'auto',

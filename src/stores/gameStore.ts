@@ -18,6 +18,7 @@ interface GameState {
   slots: (SlotItem | null)[]
   shakesLeft: number
   completedLevels: number[]
+  shakeDetectorActive: boolean
 
   setPhase: (phase: GamePhase) => void
   startLevel: (levelNum: number) => void
@@ -25,6 +26,7 @@ interface GameState {
   shuffleClickable: () => void
   goToMenu: () => void
   goToLevelSelect: () => void
+  setShakeDetectorActive: (active: boolean) => void
 }
 
 function loadCompletedLevels(): number[] {
@@ -48,8 +50,11 @@ export const useGameStore = create<GameState>((set, get) => ({
   slots: Array(7).fill(null),
   shakesLeft: 0,
   completedLevels: loadCompletedLevels(),
+  shakeDetectorActive: false,
 
   setPhase: (phase) => set({ phase }),
+
+  setShakeDetectorActive: (active) => set({ shakeDetectorActive: active }),
 
   goToMenu: () => set({ phase: 'menu' }),
 
@@ -78,37 +83,9 @@ export const useGameStore = create<GameState>((set, get) => ({
     const item = items.find(i => i.id === itemId)
     if (!item) return
 
-    const newSlots = [...slots]
     const newSlotItem: SlotItem = { id: item.id, typeId: item.typeId }
-
-    const sameTypeIndex = newSlots.findIndex(s => s !== null && s.typeId === item.typeId)
-    if (sameTypeIndex !== -1) {
-      let insertAt = sameTypeIndex + 1
-      while (insertAt < 7 && newSlots[insertAt]?.typeId === item.typeId) {
-        insertAt++
-      }
-      if (insertAt < 7 && newSlots[insertAt] === null) {
-        newSlots[insertAt] = newSlotItem
-      } else {
-        const emptyIdx = newSlots.findIndex(s => s === null)
-        if (emptyIdx === -1) return
-        if (emptyIdx < insertAt) {
-          for (let i = emptyIdx; i < insertAt - 1; i++) {
-            newSlots[i] = newSlots[i + 1]
-          }
-          newSlots[insertAt - 1] = newSlotItem
-        } else {
-          for (let i = emptyIdx; i > insertAt; i--) {
-            newSlots[i] = newSlots[i - 1]
-          }
-          newSlots[insertAt] = newSlotItem
-        }
-      }
-    } else {
-      const emptyIdx = newSlots.findIndex(s => s === null)
-      if (emptyIdx === -1) return
-      newSlots[emptyIdx] = newSlotItem
-    }
+    const newSlots = insertIntoSlots(slots, newSlotItem)
+    if (!newSlots) return
 
     const slotsAfterMatch = checkAndClearMatches(newSlots)
 
@@ -166,19 +143,50 @@ export const useGameStore = create<GameState>((set, get) => ({
   },
 }))
 
+/**
+ * Insert a new item into the 7-slot bar.
+ * If same-type items exist, insert right after the last one in the first contiguous group.
+ * Otherwise, insert into the first empty slot.
+ * Returns null if no empty slot available.
+ */
+function insertIntoSlots(
+  slots: (SlotItem | null)[],
+  newItem: SlotItem
+): (SlotItem | null)[] | null {
+  // Compact: collect all non-null items in order
+  const filled = slots.filter((s): s is SlotItem => s !== null)
+  if (filled.length >= 7) return null
+
+  // Find the first contiguous group of same type
+  const sameIdx = filled.findIndex(s => s.typeId === newItem.typeId)
+  if (sameIdx !== -1) {
+    // Find end of contiguous group
+    let endIdx = sameIdx
+    while (endIdx + 1 < filled.length && filled[endIdx + 1].typeId === newItem.typeId) {
+      endIdx++
+    }
+    // Insert right after the group
+    filled.splice(endIdx + 1, 0, newItem)
+  } else {
+    // No same type — append to end of filled items
+    filled.push(newItem)
+  }
+
+  // Pad back to 7 slots
+  const result: (SlotItem | null)[] = [...filled]
+  while (result.length < 7) result.push(null)
+  return result
+}
+
 function checkAndClearMatches(slots: (SlotItem | null)[]): (SlotItem | null)[] {
-  const result = [...slots]
-  for (let i = 0; i <= result.length - 3; i++) {
-    const a = result[i]
-    const b = result[i + 1]
-    const c = result[i + 2]
-    if (a && b && c && a.typeId === b.typeId && b.typeId === c.typeId) {
-      result.splice(i, 3)
+  const filled = slots.filter((s): s is SlotItem => s !== null)
+  for (let i = 0; i <= filled.length - 3; i++) {
+    if (filled[i].typeId === filled[i + 1].typeId && filled[i + 1].typeId === filled[i + 2].typeId) {
+      filled.splice(i, 3)
+      const result: (SlotItem | null)[] = [...filled]
       while (result.length < 7) result.push(null)
-      const compacted: (SlotItem | null)[] = result.filter(s => s !== null)
-      while (compacted.length < 7) compacted.push(null)
-      return compacted
+      return result
     }
   }
-  return result
+  return slots
 }
